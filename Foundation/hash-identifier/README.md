@@ -1,5 +1,3 @@
-Here is a complete `README.md` tailored to the exact script you shared (including the interactive `Hash>` loop, `help` command, `exit`/`quit`/`q` commands, `--top` / `-n` flag, `HashCandidate`, `identify()`, and `identify_hash()`).
-
 ```markdown
 # Hash Identifier
 
