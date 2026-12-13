@@ -138,34 +138,70 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_banner() -> None:
+    print("=" * 60)
+    print(" HASH IDENTIFIER")
+    print(" Identify likely hash formats | No cracking")
+    print(" Type 'help' to list supported formats; 'exit' or 'q' to close.")
+    print("=" * 60)
+
+
+def _print_help() -> None:
+    """List the formats and shape hints recognized by this identifier."""
+    formatted = list(dict.fromkeys(rule[1] for rule in _FORMAT_RULES))
+    special = ("NetNTLMv1", "NetNTLMv2", "MySQL5", "DES crypt")
+    raw_hex = list(dict.fromkeys(
+        algorithm
+        for algorithms in _HEX_LENGTH_RULES.values()
+        for algorithm in algorithms
+    ))
+
+    print("\nSupported hash formats:")
+    print("  Self-describing formats: " + ", ".join(formatted))
+    print("  Structured formats: " + ", ".join(special))
+    print("  Raw hexadecimal candidates: " + ", ".join(raw_hex))
+    print("  Other shape hints (not hashes): JWT and Base64-like data")
+    print("  Unknown PHC-style strings are reported generically by their identifier.")
+    print("  Raw hexadecimal results are guesses based on length; several algorithms overlap.")
+
+
 def main() -> int:
     parser = _build_parser()
     args = parser.parse_args()
     if args.top < 1:
         parser.error("--top must be a positive integer")
 
-    if args.hash is None:
-        try:
-            value = input("Enter a hash: ")
-        except EOFError:
-            parser.error("no hash was provided")
-    else:
-        value = args.hash
+    _print_banner()
+    value = args.hash
+    while True:
+        if value is None:
+            try:
+                value = input("\nHash> ").strip()
+            except EOFError:
+                print("\nInput closed.")
+                return 0
 
-    candidates = identify(value)
-    if not candidates:
-        print("No identification possible: the value did not match a supported format.")
-        return 1
+        if value.lower() in {"exit", "quit", "q"}:
+            print("Goodbye.")
+            return 0
 
-    print(f"Candidates for: {value.strip()}")
-    print(f"{'Algorithm':<36} {'Confidence':<10} Reason")
-    print("-" * 100)
-    for candidate in candidates[:args.top]:
-        print(f"{candidate.algorithm:<36} {candidate.confidence:<10} {candidate.reason}")
-    if candidates[0].confidence != "high":
-        print("\nCandidates are based on shape only; the actual algorithm cannot always be determined.")
-    return 0
+        if value.lower() == "help":
+            _print_help()
+            value = None
+            continue
 
+        candidates = identify(value)
+        if not candidates:
+            print("No identification possible: the value did not match a supported format.")
+        else:
+            print(f"Candidates for: {value.strip()}")
+            print(f"{'Algorithm':<36} {'Confidence':<10} Reason")
+            print("-" * 100)
+            for candidate in candidates[:args.top]:
+                print(f"{candidate.algorithm:<36} {candidate.confidence:<10} {candidate.reason}")
+            if candidates[0].confidence != "high":
+                print("\nCandidates are based on shape only; the actual algorithm cannot always be determined.")
+        value = None
 
 if __name__ == "__main__":
     sys.exit(main())
